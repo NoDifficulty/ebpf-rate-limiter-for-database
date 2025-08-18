@@ -1,0 +1,75 @@
+name: ❓ Question
+description: Ask a question about the project
+title: "[Question]: "
+labels: ["question", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for your question! 
+        
+        Before asking, please check:
+        - [Documentation](https://github.com/ebpf-ratelimit/db-limiter/blob/main/README.md)
+        - [Installation Guide](https://github.com/ebpf-ratelimit/db-limiter/blob/main/INSTALL.md)
+        - [Existing Issues](https://github.com/ebpf-ratelimit/db-limiter/issues)
+        
+  - type: dropdown
+    id: category
+    attributes:
+      label: Question Category
+      description: What is your question about?
+      options:
+        - Installation & Setup
+        - Configuration
+        - Usage & How-to
+        - Performance & Optimization
+        - Troubleshooting
+        - eBPF Implementation
+        - Database Integration
+        - Development & Contributing
+        - Security
+        - Other
+    validations:
+      required: true
+      
+  - type: textarea
+    id: question
+    attributes:
+      label: Your Question
+      description: Please describe your question in detail
+      placeholder: |
+        I'm trying to...
+        I expected...
+        But instead...
+    validations:
+      required: true
+      
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Please provide any relevant context (environment, configuration, etc.)
+      placeholder: |
+        - OS: [e.g. Ubuntu 22.04]
+        - Version: [e.g. v1.2.0]
+        - Database: [e.g. MySQL 8.0]
+        - Configuration: [relevant config snippets]
+      
+  - type: textarea
+    id: attempted-solutions
+    attributes:
+      label: What have you tried?
+      description: Please describe what you've already attempted
+      placeholder: |
+        I tried...
+        I looked at...
+        I searched for...
+        
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Code of Conduct
+      description: By submitting this issue, you agree to follow our [Code of Conduct](https://github.com/ebpf-ratelimit/db-limiter/blob/main/CODE_OF_CONDUCT.md)
+      options:
+        - label: I agree to follow this project's Code of Conduct
+          required: true

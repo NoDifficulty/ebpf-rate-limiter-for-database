@@ -1,0 +1,112 @@
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary, built with `go test -c`
+*.test
+
+# Output of the go coverage tool, specifically when used with LiteIDE
+*.out
+
+# Dependency directories (remove the comment below to include it)
+# vendor/
+
+# Go workspace file
+go.work
+go.work.sum
+
+# Build directory
+build/
+dist/
+
+# eBPF object files
+*.o
+ebpf/*.o
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Runtime data
+pids
+*.pid
+*.seed
+*.pid.lock
+
+# Coverage directory used by tools like istanbul
+coverage/
+*.cover
+*.coverprofile
+coverage.html
+
+# Local configuration files
+*.local
+.env
+.env.local
+.env.*.local
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Config files that might contain secrets
+config/local.yaml
+config/dev.yaml
+config/prod.yaml
+config/*.local.yaml
+
+# System files
+/sys/
+/proc/
+
+# Docker
+.dockerignore
+
+# Makefile local overrides
+Makefile.local
+
+# Binary names from Makefile
+db-limiter
+db-limiter-cli
+mongodb-limiter
+redis-limiter
+mysql-limiter
+cassandra-limiter
+mongodb-example
+redis-example
+mysql-example
+cassandra-example
+
+# Package files
+*.tar.gz
+*.zip
+
+# Generated files
+*.generated.go
+
+# Documentation build files
+docs/_build/
+docs/.doctrees/
+
+# Test fixtures
+test/fixtures/generated/

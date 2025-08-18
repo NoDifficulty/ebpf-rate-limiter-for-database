@@ -1,0 +1,179 @@
+# Redis-specific eBPF Database Rate Limiter
+FROM ubuntu:22.04
+
+# Build arguments
+ARG VERSION
+ARG BUILD_TIME
+ARG GIT_COMMIT
+
+# Labels
+LABEL maintainer="eBPF Rate Limiter Team"
+LABEL version="${VERSION}"
+LABEL description="Redis-specific eBPF Database Rate Limiter"
+LABEL database="redis"
+
+# Environment variables
+ENV DEBIAN_FRONTEND=noninteractive
+ENV DATABASE_TYPE=redis
+ENV RATE_LIMITER_VERSION=${VERSION}
+
+# Install runtime dependencies
+RUN apt-get update && apt-get install -y \
+    ca-certificates \
+    curl \
+    iproute2 \
+    tcpdump \
+    net-tools \
+    procps \
+    vim-tiny \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create application user
+RUN groupadd -r redis-limiter && \
+    useradd -r -g redis-limiter -s /bin/false redis-limiter
+
+# Create directories
+RUN mkdir -p /app/bin /app/config /app/logs /sys/fs/bpf && \
+    chown -R redis-limiter:redis-limiter /app
+
+# Copy binary
+COPY build/bin/redis-limiter /app/bin/redis-limiter
+
+# Copy eBPF programs if they exist
+COPY build/ebpf/ /app/ebpf/ 2>/dev/null || true
+
+# Copy configuration template
+RUN cat > /app/config/redis-limiter.yaml << 'EOF'
+# Redis-specific Rate Limiter Configuration
+server:
+  listen_address: "0.0.0.0:8080"
+  metrics_path: "/metrics"
+  health_path: "/health"
+  read_timeout: "30s"
+  write_timeout: "30s"
+  shutdown_timeout: "30s"
+
+logging:
+  level: "info"
+  format: "json"
+  output: "stdout"
+
+databases:
+  redis:
+    enabled: true
+    ports: [6379, 6380, 6381]
+    max_connections: 10000
+
+rate_limiting:
+  global_rate_limit: 10000
+  per_client_limit: 100
+  burst_limit: 1000
+  window_size: "1m"
+
+ebpf:
+  program_path: "/app/ebpf"
+  maps_pin_path: "/sys/fs/bpf/redis-limiter"
+  log_level: 2
+
+metrics:
+  enabled: true
+  prometheus:
+    enabled: true
+    path: "/metrics"
+  collection_interval: "30s"
+
+redis:
+  protocol:
+    default_port: 6379
+    max_message_size: 512000000
+    ping_interval: "30s"
+    cluster_mode: true
+    cluster_enabled: true
+  cluster:
+    max_total_connections: 10000
+    max_conn_per_node: 1000
+    enable_cluster_mode: true
+    health_check_interval: "30s"
+    health_check_timeout: "5s"
+    max_failures: 3
+    connection_pooling: true
+    pool_size: 100
+    auto_failover: true
+    failover_timeout: "30s"
+  routing:
+    strategy: "read_write_split"
+    load_balancing: "adaptive"
+    enable_affinity: true
+    affinity_timeout: "30m"
+    failover_enabled: true
+    circuit_breaker: true
+  rate_limit:
+    global_connection_limit: 10000
+    global_query_limit: 1000000
+    per_client_connection_limit: 100
+    per_client_query_limit: 10000
+    read_query_limit: 80000
+    write_query_limit: 40000
+    admin_query_limit: 5000
+    publish_subscribe_limit: 20000
+    cost_based_limiting: true
+    max_query_cost: 500
+    key_pattern_limits:
+      "user:*": 10000
+      "session:*": 15000
+      "cache:*": 20000
+    command_limits:
+      "GET": 50000
+      "SET": 30000
+      "MGET": 10000
+      "MSET": 8000
+      "HGET": 20000
+      "HSET": 15000
+EOF
+
+# Set permissions
+RUN chmod +x /app/bin/redis-limiter && \
+    chown -R redis-limiter:redis-limiter /app
+
+# Create startup script
+RUN cat > /app/start.sh << 'EOF'
+#!/bin/bash
+set -e
+
+# Check if running in privileged mode
+if [ ! -w /sys/fs/bpf ]; then
+    echo "Warning: Container not running in privileged mode. eBPF functionality may be limited."
+fi
+
+# Create BPF filesystem if it doesn't exist
+if [ ! -d /sys/fs/bpf ]; then
+    mkdir -p /sys/fs/bpf
+    mount -t bpf bpf /sys/fs/bpf 2>/dev/null || true
+fi
+
+# Start the Redis rate limiter
+echo "Starting Redis-specific rate limiter..."
+exec /app/bin/redis-limiter \
+    --config /app/config/redis-limiter.yaml \
+    --log-level ${LOG_LEVEL:-info} \
+    --metrics-port ${METRICS_PORT:-8080}
+EOF
+
+RUN chmod +x /app/start.sh && \
+    chown redis-limiter:redis-limiter /app/start.sh
+
+# Switch to non-root user
+USER redis-limiter
+
+# Expose ports
+EXPOSE 8080 6379 6380 6381
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:8080/health || exit 1
+
+# Set working directory
+WORKDIR /app
+
+# Start the application
+CMD ["/app/start.sh"]
